@@ -1,0 +1,43 @@
+{
+  "urls": [
+    [
+      "main.py",
+      "main.py"
+    ],
+    [
+      "ili9341.py",
+      "ili9341.py"
+    ],
+    [
+      "touch.py",
+      "touch.py"
+    ],
+    [
+      "mqtt_stream.py",
+      "mqtt_stream.py"
+    ],
+    [
+      "link_rx.py",
+      "link_rx.py"
+    ],
+    [
+      "th_packet.py",
+      "th_packet.py"
+    ],
+    [
+      "wifi.py",
+      "wifi.py"
+    ],
+    [
+      "get_mac_address.py",
+      "get_mac_address.py"
+    ]
+  ],
+  "deps": [
+    [
+      "umqtt.simple",
+      "latest"
+    ]
+  ],
+  "version": "1.0"
+}
