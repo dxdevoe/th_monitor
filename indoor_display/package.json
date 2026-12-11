@@ -5,6 +5,18 @@
       "main.py"
     ],
     [
+      "shared.py",
+      "shared.py"
+    ],
+    [
+      "views.py",
+      "views.py"
+    ],
+    [
+      "data.py",
+      "data.py"
+    ],
+    [
       "ili9341.py",
       "ili9341.py"
     ],
@@ -39,5 +51,5 @@
       "latest"
     ]
   ],
-  "version": "1.2"
+  "version": "1.3"
 }

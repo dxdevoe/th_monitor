@@ -1,9 +1,13 @@
 INDOOR DISPLAY (ESP32-2432S028R "Cheap Yellow Display") - INSTALL
 ==================================================================
 
-Installs the program files (main.py, ili9341.py, touch.py, mqtt_stream.py,
-link_rx.py, th_packet.py, wifi.py, get_mac_address.py) plus umqtt.simple
-into the board's root folder.
+Installs the program files (main.py, shared.py, views.py, data.py,
+ili9341.py, touch.py, mqtt_stream.py, link_rx.py, th_packet.py, wifi.py,
+get_mac_address.py) plus umqtt.simple into the board's root folder.
+
+The program is split into several modules on purpose: the board compiles each
+.py when it is imported, and compiling one large file takes enough RAM that the
+TLS connection to the MQTT broker fails. Keep each module small when editing.
 
 config.py (WiFi and MQTT credentials) is in the repository with placeholder
 values but is NOT part of the package. Set it up once per board (see below);

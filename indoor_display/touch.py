@@ -3,7 +3,7 @@
 # CYD touch pins: CLK 25, MOSI 32, MISO 39, CS 33, IRQ 36 (low while touched).
 
 import time
-from machine import Pin, SPI
+from machine import Pin, SoftSPI
 
 
 class Touch:
@@ -11,7 +11,10 @@ class Touch:
     DEBOUNCE_MS = 350
 
     def __init__(self, sck=25, mosi=32, miso=39, cs=33, irq=36):
-        self.spi = SPI(2, baudrate=1_000_000, sck=Pin(sck), mosi=Pin(mosi), miso=Pin(miso))
+        # Bit-banged SPI: the touch chip needs only a few bytes per poll, and a hardware
+        # SPI host would reserve system RAM that the TLS handshake needs.
+        self.spi = SoftSPI(baudrate=1_000_000, polarity=0, phase=0,
+                           sck=Pin(sck), mosi=Pin(mosi), miso=Pin(miso))
         self.cs = Pin(cs, Pin.OUT, value=1)
         self.irq = Pin(irq, Pin.IN)
         self._buf = bytearray(2)
