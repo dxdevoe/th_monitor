@@ -46,6 +46,12 @@ class Receiver:
         self.e.active(False)
         self.e.active(True)
 
+    def stop(self):
+        """Pause ESP-NOW and release its buffers (e.g. during a TLS handshake, which
+        needs ~40 KB of system RAM that ESP-NOW + WiFi otherwise leave too little of)."""
+        if self.e is not None:
+            self.e.active(False)
+
     def poll(self):
         """Return a list of decoded packets received since the last call (non-blocking).
         Each dict also has 'mac', 'rssi' (dBm or None), and 'lost' (packets missed before it)."""

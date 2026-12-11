@@ -538,8 +538,12 @@ def run():
                     link.wlan = wlan
                     link.start()
                 set_status("mqtt...")
+                link.stop()                     # free system RAM for the TLS handshake
                 gc.collect()
-                client = mqtt_connect()
+                try:
+                    client = mqtt_connect()
+                finally:
+                    link.start()                # resume ESP-NOW (handshake takes ~0.2 s)
                 fails = 0
                 set_status("connected")
 
