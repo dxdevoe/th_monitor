@@ -8,7 +8,13 @@
 # payloads are consumed in small chunks.
 
 import struct
+import socket
 from umqtt.simple import MQTTClient
+try:
+    from umqtt.simple import MQTTException
+except ImportError:
+    class MQTTException(Exception):
+        pass
 
 
 class StreamClient(MQTTClient):
@@ -19,6 +25,54 @@ class StreamClient(MQTTClient):
         self.stream_cb = None            # fn(topic, client, size); must consume exactly size bytes
         self.cb = lambda topic, msg: None   # unused; umqtt.subscribe() asserts it is set
         self._chunk = bytearray(self.CHUNK)
+
+    def connect(self, clean_session=True, timeout=15, log=print):
+        """MQTT CONNECT with a timeout on every stage (DNS, TCP, TLS handshake, CONNACK).
+        Works with both umqtt.simple styles: ssl=True + ssl_params, or ssl=SSLContext."""
+        log("  resolving", self.server)
+        addr = socket.getaddrinfo(self.server, self.port, 0, socket.SOCK_STREAM)[0][-1]
+        self.sock = socket.socket()
+        self.sock.settimeout(timeout)
+        log("  TCP connect", addr)
+        self.sock.connect(addr)
+        if self.ssl:
+            log("  TLS handshake")
+            if self.ssl is True:                       # older umqtt.simple
+                import ssl
+                params = dict(getattr(self, "ssl_params", {}) or {})
+                params.setdefault("server_hostname", self.server)
+                self.sock = ssl.wrap_socket(self.sock, **params)
+            else:                                      # SSLContext
+                self.sock = self.ssl.wrap_socket(self.sock, server_hostname=self.server)
+        log("  MQTT CONNECT")
+        premsg = bytearray(b"\x10\0\0\0\0\0")
+        msg = bytearray(b"\x04MQTT\x04\x02\0\0")
+        sz = 10 + 2 + len(self.client_id)
+        msg[6] = clean_session << 1
+        if self.user:
+            sz += 2 + len(self.user) + 2 + len(self.pswd)
+            msg[6] |= 0xC0
+        if self.keepalive:
+            msg[7] |= self.keepalive >> 8
+            msg[8] |= self.keepalive & 0x00FF
+        i = 1
+        while sz > 0x7F:
+            premsg[i] = (sz & 0x7F) | 0x80
+            sz >>= 7
+            i += 1
+        premsg[i] = sz
+        self.sock.write(premsg[:i + 2])
+        self.sock.write(msg)
+        self._send_str(self.client_id)
+        if self.user:
+            self._send_str(self.user)
+            self._send_str(self.pswd)
+        resp = self.readn(4)
+        if resp[0] != 0x20 or resp[1] != 0x02:
+            raise OSError(-1)
+        if resp[3] != 0:
+            raise MQTTException(resp[3])
+        return resp[2] & 1
 
     def readn(self, n):
         """Read exactly n bytes (blocking)."""

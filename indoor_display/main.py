@@ -25,7 +25,6 @@ import wifi
 import config
 from ili9341 import ILI9341, rgb, W, H
 from touch import Touch
-from link_rx import Receiver
 
 # ---------------- colours (match the web page) ----------------
 BLACK = rgb(0x12, 0x12, 0x12)
@@ -484,9 +483,13 @@ def mqtt_connect():
     c.stream_cb = on_publish
     log("MQTT connecting to", config.MQTT_HOST, config.MQTT_PORT)
     try:
-        c.connect(timeout=15)               # umqtt.simple >= 1.4
-    except TypeError:
-        c.connect()                         # older: no timeout argument
+        c.connect(timeout=15, log=log)      # 15 s limit on DNS, TCP, TLS, CONNACK
+    except TypeError:                       # older mqtt_stream.py on the board
+        log("  (old mqtt_stream.py: no stage timeouts; update it)")
+        try:
+            c.connect(timeout=15)
+        except TypeError:
+            c.connect()
     log("MQTT connected")
     try:                                    # not supported on MicroPython SSL sockets;
         c.sock.settimeout(15)               # the watchdog covers a stalled subscribe
@@ -518,9 +521,11 @@ def run():
     set_status("wifi...")
     wlan = wifi.connect(config.SSIDS, config.PASSWORDS, wdt)
     wdt.feed()
-    import link_rx
-    log("ESP-NOW MAC:", link_rx.mac_str(wlan.config("mac")),
+    log("MAC:", ":".join("%02x" % b for b in wlan.config("mac")),
         "(put this in the outdoor node's config.py)")
+    outdoor_on = getattr(config, "OUTDOOR_ENABLED", True)
+    if not outdoor_on:
+        log("outdoor link disabled (config.OUTDOOR_ENABLED = False)")
     link = None              # ESP-NOW starts after the first MQTT connection (see below)
     pending_pub = None
     set_status("clock...")
@@ -549,7 +554,8 @@ def run():
                 finally:
                     if link:
                         link.start()            # resume ESP-NOW (handshake takes ~0.2 s)
-                if link is None:                # first connection done: now start ESP-NOW
+                if link is None and outdoor_on:  # first connection done: now start ESP-NOW
+                    from link_rx import Receiver
                     link = Receiver(wlan, config.OUTDOOR_MAC)
                     log("ESP-NOW receiver started")
                 fails = 0
