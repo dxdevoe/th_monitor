@@ -518,8 +518,10 @@ def run():
     set_status("wifi...")
     wlan = wifi.connect(config.SSIDS, config.PASSWORDS, wdt)
     wdt.feed()
-    link = Receiver(wlan, config.OUTDOOR_MAC)
-    log("ESP-NOW MAC:", link.mac, "(put this in the outdoor node's config.py)")
+    import link_rx
+    log("ESP-NOW MAC:", link_rx.mac_str(wlan.config("mac")),
+        "(put this in the outdoor node's config.py)")
+    link = None              # ESP-NOW starts after the first MQTT connection (see below)
     pending_pub = None
     set_status("clock...")
     log("NTP sync")
@@ -535,15 +537,21 @@ def run():
                 if not wlan.isconnected():
                     set_status("wifi...")
                     wlan = wifi.connect(config.SSIDS, config.PASSWORDS, wdt)
-                    link.wlan = wlan
-                    link.start()
+                    if link:
+                        link.wlan = wlan
+                        link.start()
                 set_status("mqtt...")
-                link.stop()                     # free system RAM for the TLS handshake
+                if link:
+                    link.stop()                 # free system RAM for the TLS handshake
                 gc.collect()
                 try:
                     client = mqtt_connect()
                 finally:
-                    link.start()                # resume ESP-NOW (handshake takes ~0.2 s)
+                    if link:
+                        link.start()            # resume ESP-NOW (handshake takes ~0.2 s)
+                if link is None:                # first connection done: now start ESP-NOW
+                    link = Receiver(wlan, config.OUTDOOR_MAC)
+                    log("ESP-NOW receiver started")
                 fails = 0
                 set_status("connected")
 
@@ -566,6 +574,15 @@ def run():
         except Exception as e:                 # OSError, MQTTException, MemoryError...
             fails += 1
             log("MQTT error (%d in a row):" % fails, type(e).__name__, e)
+            msg = str(e)
+            out_of_mem = isinstance(e, MemoryError) or "ALLOC" in msg or "ENOMEM" in msg or \
+                (isinstance(e, OSError) and e.args and e.args[0] == 12)
+            if out_of_mem and time.ticks_ms() > 60_000:
+                # system RAM is too fragmented for a TLS handshake; a fresh boot connects
+                # before anything else allocates. (Not in the first minute: no boot loop.)
+                log("out of memory for TLS; rebooting")
+                time.sleep(1)
+                reset()
             set_status("reconnecting")
             if client is not None:              # close the dead TLS socket to free its buffers
                 try:
@@ -586,15 +603,16 @@ def run():
                 wlan.active(False)
                 time.sleep(1)
                 wlan = wifi.connect(config.SSIDS, config.PASSWORDS, wdt)
-                link.wlan = wlan
-                link.start()                    # ESP-NOW stops when the interface goes down
+                if link:
+                    link.wlan = wlan
+                    link.start()                # ESP-NOW stops when the interface goes down
                 sync_time()
             else:
                 time.sleep(5)
 
         wdt.feed()
         try:
-            for pkt in link.poll():
+            for pkt in (link.poll() if link else ()):
                 on_outdoor(pkt)
                 pending_pub = outdoor_json()
         except Exception as e:
