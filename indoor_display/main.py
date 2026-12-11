@@ -10,7 +10,7 @@
 # Values turn grey when stale (radon 25 min, HVAC 5 min), as on the web page.
 #
 # Files on the board: main.py, ili9341.py, touch.py, mqtt_stream.py, link_rx.py,
-#                     th_packet.py, config.py, wifi.py
+#                     th_packet.py, wifi.py, config.py, get_mac_address.py
 # Needs umqtt.simple:  mpremote mip install umqtt.simple
 
 import time
@@ -81,6 +81,22 @@ hvac = {z: {"state": None, "ts": array("l"), "t": array("f"), "wet": bytearray()
 def log(*a):
     if DEBUG:
         print("[%8d ms, %6d B free]" % (time.ticks_ms(), gc.mem_free()), *a)
+
+
+def log_idf_heap():
+    """System (ESP-IDF) RAM, separate from the MicroPython heap shown in each log line.
+    The TLS handshake allocates from here: it needs roughly 30-40 KB, with blocks of
+    ~16 KB, so watch 'largest block'."""
+    if not DEBUG:
+        return
+    try:
+        import esp32
+        regions = esp32.idf_heap_info(esp32.HEAP_DATA)
+        free = sum(r[1] for r in regions)
+        largest = max(r[2] for r in regions)
+        log("  system RAM: %d B free, largest block %d B" % (free, largest))
+    except Exception as e:
+        log("  system RAM: unavailable (%s)" % e)
 
 
 # ---------------- time ----------------
@@ -482,14 +498,11 @@ def mqtt_connect():
         c = MQTTClient(cid, config.MQTT_HOST, ssl=ctx, **kw)
     c.stream_cb = on_publish
     log("MQTT connecting to", config.MQTT_HOST, config.MQTT_PORT)
+    log_idf_heap()
     try:
-        c.connect(timeout=15, log=log)      # 15 s limit on DNS, TCP, TLS, CONNACK
-    except TypeError:                       # older mqtt_stream.py on the board
-        log("  (old mqtt_stream.py: no stage timeouts; update it)")
-        try:
-            c.connect(timeout=15)
-        except TypeError:
-            c.connect()
+        c.connect(timeout=15)               # umqtt.simple >= 1.4
+    except TypeError:
+        c.connect()                         # older: no timeout argument
     log("MQTT connected")
     try:                                    # not supported on MicroPython SSL sockets;
         c.sock.settimeout(15)               # the watchdog covers a stalled subscribe
@@ -513,6 +526,7 @@ def set_status(s):
 # ---------------- main loop ----------------
 def run():
     log("start")
+    log_idf_heap()
     touch = Touch()
     draw_all()
     dirty["all"] = False
@@ -580,6 +594,7 @@ def run():
         except Exception as e:                 # OSError, MQTTException, MemoryError...
             fails += 1
             log("MQTT error (%d in a row):" % fails, type(e).__name__, e)
+            log_idf_heap()
             msg = str(e)
             out_of_mem = isinstance(e, MemoryError) or "ALLOC" in msg or "ENOMEM" in msg or \
                 (isinstance(e, OSError) and e.args and e.args[0] == 12)
