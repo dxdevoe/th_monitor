@@ -1,0 +1,51 @@
+{
+  "urls": [
+    [
+      "main.py",
+      "main.py"
+    ],
+    [
+      "app.mpy",
+      "mpy/app.mpy"
+    ],
+    [
+      "shared.mpy",
+      "mpy/shared.mpy"
+    ],
+    [
+      "views.mpy",
+      "mpy/views.mpy"
+    ],
+    [
+      "data.mpy",
+      "mpy/data.mpy"
+    ],
+    [
+      "nws.mpy",
+      "mpy/nws.mpy"
+    ],
+    [
+      "ili9341.mpy",
+      "mpy/ili9341.mpy"
+    ],
+    [
+      "touch.mpy",
+      "mpy/touch.mpy"
+    ],
+    [
+      "mqtt_stream.mpy",
+      "mpy/mqtt_stream.mpy"
+    ],
+    [
+      "wifi.mpy",
+      "mpy/wifi.mpy"
+    ]
+  ],
+  "deps": [
+    [
+      "umqtt.simple",
+      "latest"
+    ]
+  ],
+  "version": "3.0"
+}
