@@ -13,7 +13,7 @@ import wifi
 import config
 
 # Defaults for settings that older config.py files don't have
-for _k, _v in (("NWS_LAT", 38.9849), ("NWS_LON", -77.0927), ("NWS_STATION", None),
+for _k, _v in (("NWS_STATION", "KCGS"),
                ("NWS_INTERVAL_S", 600), ("NWS_USER_AGENT", "th_monitor CYD home display"),
                ("TOPIC_RADON_STATE", b"radoneye_state"),
                ("TOPIC_RADON_HISTORY", b"radoneye_history"),
